@@ -14,7 +14,7 @@
     "test:reglas": "firebase emulators:exec --only firestore --project demo-soporte \"vitest run tests/reglas\"",
     "test:todo": "npm test && npm run test:reglas",
     "sembrar:local": "node --env-file-if-exists=.env --import tsx scripts/sembrar.ts --local",
-    "sembrar": "node --env-file=.env --import tsx scripts/sembrar.ts",
+    "sembrar": "node --env-file=.env.production --import tsx scripts/sembrar.ts",
     "publicar:reglas": "firebase deploy --only firestore"
   },
   "dependencies": {
