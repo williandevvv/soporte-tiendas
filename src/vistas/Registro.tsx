@@ -14,7 +14,7 @@ export function Registro() {
           <thead><tr><th>Cuándo</th><th>Quién</th><th>Qué hizo</th><th>Sobre</th></tr></thead>
           <tbody>
             {r.map((x) => (
-              <tr key={x.id}><td>{x.fecha ? fechaHora(x.fecha) : '…'}</td><td>{x.actorNombre}</td><td>{x.accion}</td><td>{x.ruta}</td></tr>
+              <tr key={x.id}><td>{x.fecha ? fechaHora(x.fecha) : '…'}</td><td>{x.actorNombre}</td><td>{x.accion}</td><td>{x.sobre}</td></tr>
             ))}
           </tbody>
         </table>

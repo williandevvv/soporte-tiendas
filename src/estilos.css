@@ -46,6 +46,7 @@ input[aria-invalid=true] { border-color: var(--rojo); }
 .marca strong { font-size: 20px; }
 .pestanas { display: flex; flex-wrap: wrap; gap: 6px; }
 .salir { margin-left: auto; }
+@media (max-width: 700px) { .marca { order: 0; } .salir { order: 1; } .pestanas { order: 2; width: 100%; } .pestanas button { flex: 1 1 auto; } }
 
 .formulario { display: grid; gap: 14px; }
 .formulario label { display: grid; gap: 4px; font-weight: 700; }
@@ -97,3 +98,6 @@ input[aria-invalid=true] { border-color: var(--rojo); }
 /* Técnico: pensado para el teléfono */
 .telefono { max-width: 560px; }
 .ubicacion-actual { font-size: 20px; font-weight: 800; }
+/* El contenedor del pin no tiene tamaño; el marco de foco va en el dibujo. */
+.icono-pin:focus { outline: none; }
+.icono-pin:focus-visible .pin i, .icono-pin:focus-visible .pin.gran i { outline: 3px solid #2f7de1; outline-offset: 2px; }

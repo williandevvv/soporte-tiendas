@@ -45,12 +45,14 @@ export const escucharBase = (cb: (b: Base | null) => void): Unsubscribe =>
     cb(x ? { nombre: x.nombre, direccion: x.direccion, lat: x.lat, lng: x.lng } : null);
   });
 
-export interface Registro { id: string; actorNombre: string; accion: string; ruta: string; fecha: Date | null }
+export interface Registro { id: string; actorNombre: string; accion: string; ruta: string; sobre: string; fecha: Date | null }
 export const escucharAuditoria = (cb: (r: Registro[]) => void): Unsubscribe =>
   onSnapshot(query(collection(db, 'auditoria'), orderBy('fecha', 'desc'), limit(100)), (s) =>
     cb(s.docs.map((d) => {
       const x = d.data();
-      return { id: d.id, actorNombre: x.actorNombre, accion: x.accion, ruta: x.ruta, fecha: x.fecha?.toDate?.() ?? null };
+      const dsp = x.despues ?? {};
+      const sobre = dsp.codigo ? `${dsp.codigo} ${dsp.nombre}` : dsp.nombre ?? x.ruta;
+      return { id: d.id, actorNombre: x.actorNombre, accion: x.accion, ruta: x.ruta, sobre, fecha: x.fecha?.toDate?.() ?? null };
     })));
 
 // ---------- Escritura con auditoría ----------

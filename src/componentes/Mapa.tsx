@@ -51,7 +51,7 @@ export function Mapa({ tiendas, base, tecnicos, seleccion, abiertos, onElegir, o
     m.fitBounds(limites(props.current.tiendas, props.current.base, 'sps'), { padding: [30, 30] });
     capa.current = L.layerGroup().addTo(m);
     mapa.current = m;
-    m.on('zoomend', dibujar);
+    m.on('zoomend moveend', dibujar);
     const r = new ResizeObserver(() => m.invalidateSize());
     r.observe(div.current!);
     return () => { r.disconnect(); m.remove(); mapa.current = null; };
@@ -144,14 +144,22 @@ export function Mapa({ tiendas, base, tecnicos, seleccion, abiertos, onElegir, o
     };
     const lugares = tecnicos.filter((u) => u.activo).map((u) => {
       const a = puntoDe(u.ubicacion.en);
-      if (!u.ubicacion.hacia) return { u, x: a.x, y: a.y + a.arriba };
+      if (!u.ubicacion.hacia) return { u, x: a.x, y: a.y + a.arriba, dir: Math.sign(a.arriba) };
       const b = puntoDe(u.ubicacion.hacia);
-      return { u, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      return { u, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, dir: 1 };
     });
+    // Para que ningún círculo quede cortado en el borde del mapa.
+    const tam = m.getSize(), origen = m.containerPointToLayerPoint([0, 0]);
     for (const p of lugares) {
+      // Varios en el mismo lugar: filas de hasta 4, alejándose del pin para no taparlo.
       const mismos = lugares.filter((q) => Math.abs(q.x - p.x) < 1 && Math.abs(q.y - p.y) < 1);
-      const dx = (mismos.indexOf(p) - (mismos.length - 1) / 2) * 30;
-      L.marker(ll(p.x + dx, p.y), {
+      const i = mismos.indexOf(p), fila = Math.floor(i / 4);
+      const enFila = Math.min(4, mismos.length - fila * 4);
+      const ancho = enFila * 30;
+      const centroX = Math.min(Math.max(p.x, origen.x + ancho / 2 + 2), origen.x + tam.x - ancho / 2 - 2);
+      const x = centroX + ((i % 4) - (enFila - 1) / 2) * 30;
+      const y = p.y + fila * 30 * p.dir;
+      L.marker(ll(x, y), {
         icon: L.divIcon({ html: `<span class="tec">${esc(p.u.iniciales)}</span>`, className: 'icono-pin', iconSize: [0, 0] }),
         interactive: false, keyboard: false, zIndexOffset: 2000,
       }).addTo(g);
