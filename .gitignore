@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+*.log
+.datos-emulador/
+firebase-debug*.log
+firestore-debug.log
+ui-debug.log
+# Llave de cuenta de servicio de Firebase: NUNCA se sube
+cuenta-servicio*.json
+*-firebase-adminsdk-*.json
+.firebaserc

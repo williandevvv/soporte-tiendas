@@ -1,0 +1,112 @@
+rules_version = '2';
+
+// Reglas de seguridad. Las revisa el servidor de Firebase en cada lectura y escritura:
+// aunque alguien modifique la pantalla, no puede saltárselas.
+service cloud.firestore {
+  match /databases/{db}/documents {
+
+    // ---------- Quién es quién ----------
+    function conSesion() { return request.auth != null; }
+    function rutaPerfil() { return /databases/$(db)/documents/usuarios/$(request.auth.uid); }
+    function perfil() { return get(rutaPerfil()).data; }
+    // Activo = tiene perfil creado por el coordinador y no está desactivado.
+    // Quien se registre por su cuenta con la API no tiene perfil y no ve nada.
+    function activo() { return conSesion() && exists(rutaPerfil()) && perfil().activo == true; }
+    function coordinador() { return activo() && perfil().rol == 'coordinador'; }
+
+    // ---------- Validaciones ----------
+    function texto(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+    function lugar(v) { return v == 'base' || (v is string && v.matches('^T[0-9]{1,4}$')); }
+
+    // Cada cambio debe traer el id de su registro de auditoría, escrito en la misma operación.
+    function conAuditoria(ruta) {
+      let id = request.resource.data.auditoria;
+      let reg = /databases/$(db)/documents/auditoria/$(id);
+      return id is string
+        && existsAfter(reg)
+        && getAfter(reg).data.actor == request.auth.uid
+        && getAfter(reg).data.ruta == ruta
+        // El registro debe ser nuevo, no uno viejo reutilizado.
+        && !exists(reg);
+    }
+
+    function ubicacionValida(u) {
+      return u is map && u.keys().hasOnly(['en', 'hacia', 'desde']) && u.keys().hasAll(['en', 'hacia', 'desde'])
+        && lugar(u.en)
+        && (u.hacia == null || lugar(u.hacia))
+        && (u.desde == null || u.desde is timestamp);
+    }
+
+    function usuarioValido(d) {
+      return d.keys().hasOnly(['usuario', 'nombre', 'iniciales', 'rol', 'activo', 'ubicacion', 'auditoria'])
+        && d.keys().hasAll(['usuario', 'nombre', 'iniciales', 'rol', 'activo', 'ubicacion', 'auditoria'])
+        && d.usuario is string && d.usuario.matches('^[a-z0-9._-]{3,30}$')
+        && texto(d.nombre, 2, 60)
+        && d.iniciales is string && d.iniciales.matches('^[A-ZÁÉÍÓÚÑ]{2,3}$')
+        && d.rol in ['coordinador', 'tecnico']
+        && d.activo is bool
+        && ubicacionValida(d.ubicacion);
+    }
+
+    function tiendaValida(d, id) {
+      return d.keys().hasOnly(['codigo', 'nombre', 'ciudad', 'direccion', 'lat', 'lng', 'activa', 'auditoria'])
+        && d.keys().hasAll(['codigo', 'nombre', 'ciudad', 'direccion', 'lat', 'lng', 'activa', 'auditoria'])
+        && d.codigo == id && id.matches('^T[0-9]{1,4}$')
+        && texto(d.nombre, 2, 60) && texto(d.ciudad, 2, 40) && texto(d.direccion, 3, 160)
+        && d.lat is number && d.lat >= 13 && d.lat <= 17
+        && d.lng is number && d.lng >= -90 && d.lng <= -83
+        && d.activa is bool;
+    }
+
+    function baseValida(d) {
+      return d.keys().hasOnly(['nombre', 'direccion', 'lat', 'lng', 'auditoria'])
+        && d.keys().hasAll(['nombre', 'direccion', 'lat', 'lng', 'auditoria'])
+        && texto(d.nombre, 2, 60) && texto(d.direccion, 3, 160)
+        && d.lat is number && d.lat >= 13 && d.lat <= 17
+        && d.lng is number && d.lng >= -90 && d.lng <= -83;
+    }
+
+    // ---------- Colecciones ----------
+
+    // Usuarios: el coordinador ve y administra a todos; el técnico solo se ve a sí mismo.
+    match /usuarios/{uid} {
+      allow read: if coordinador() || (activo() && request.auth.uid == uid);
+      allow create: if coordinador() && usuarioValido(request.resource.data) && conAuditoria('usuarios/' + uid);
+      allow update: if coordinador() && usuarioValido(request.resource.data) && conAuditoria('usuarios/' + uid)
+        // Nadie cambia el nombre de usuario (es su correo de ingreso).
+        && request.resource.data.usuario == resource.data.usuario
+        // El coordinador no puede desactivarse ni quitarse el rol a sí mismo.
+        && (uid != request.auth.uid || (request.resource.data.activo == true && request.resource.data.rol == 'coordinador'));
+      allow delete: if false; // se desactiva, no se borra
+    }
+
+    // Tiendas: todos los activos las ven; solo el coordinador las cambia.
+    match /tiendas/{codigo} {
+      allow read: if activo();
+      allow create, update: if coordinador() && tiendaValida(request.resource.data, codigo) && conAuditoria('tiendas/' + codigo);
+      allow delete: if false; // se desactiva, no se borra
+    }
+
+    match /config/base {
+      allow read: if activo();
+      allow write: if coordinador() && baseValida(request.resource.data) && conAuditoria('config/base');
+    }
+
+    // Registro de quién cambió qué. Se escribe una sola vez y no se puede editar ni borrar.
+    match /auditoria/{id} {
+      allow read: if coordinador();
+      allow create: if activo()
+        && request.resource.data.keys().hasOnly(['actor', 'actorNombre', 'accion', 'ruta', 'antes', 'despues', 'fecha'])
+        && request.resource.data.actor == request.auth.uid
+        && request.resource.data.fecha == request.time
+        && texto(request.resource.data.accion, 3, 60)
+        && texto(request.resource.data.ruta, 3, 200);
+      allow update, delete: if false;
+    }
+
+    // Todo lo demás, cerrado.
+    match /{todo=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "name": "soporte-tiendas",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Coordinación del equipo de soporte técnico de tiendas en el Valle de Sula",
+  "type": "module",
+  "scripts": {
+    "local": "firebase emulators:exec --project demo-soporte --import=.datos-emulador --export-on-exit=.datos-emulador \"npm run sembrar:local && vite\"",
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "vista-previa": "vite preview",
+    "revisar": "tsc --noEmit",
+    "test": "vitest run tests/dominio",
+    "test:reglas": "firebase emulators:exec --only firestore --project demo-soporte \"vitest run tests/reglas\"",
+    "test:todo": "npm test && npm run test:reglas",
+    "sembrar:local": "node --env-file-if-exists=.env --import tsx scripts/sembrar.ts --local",
+    "sembrar": "node --env-file=.env --import tsx scripts/sembrar.ts",
+    "publicar:reglas": "firebase deploy --only firestore"
+  },
+  "dependencies": {
+    "firebase": "^13.5.1",
+    "leaflet": "^1.9.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "@types/leaflet": "^1.9.23",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "firebase-admin": "^14.7.0",
+    "firebase-tools": "^16.0.1",
+    "tsx": "^4.23.18",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
