@@ -16,7 +16,16 @@ service cloud.firestore {
 
     // ---------- Validaciones ----------
     function texto(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
-    function lugar(v) { return v == 'base' || (v is string && v.matches('^T[0-9]{1,4}$')); }
+    function codigoTienda(v) { return v is string && v.matches('^T[0-9]{1,4}$'); }
+    function lugar(v) { return v == 'base' || codigoTienda(v); }
+    function existeTienda(c) { return exists(/databases/$(db)/documents/tiendas/$(c)); }
+    // Hora en que se tocó el botón (la pone el teléfono). Puede llegar tarde si no había señal,
+    // pero no puede ser del futuro ni de hace más de 7 días.
+    function horaToque(t) {
+      return t is timestamp && t <= request.time + duration.value(5, 'm') && t >= request.time - duration.value(7, 'd');
+    }
+    function horaONulo(t) { return t == null || horaToque(t); }
+    function cambian() { return request.resource.data.diff(resource.data).affectedKeys(); }
 
     // Cada cambio debe traer el id de su registro de auditoría, escrito en la misma operación.
     function conAuditoria(ruta) {
@@ -25,16 +34,17 @@ service cloud.firestore {
       return id is string
         && existsAfter(reg)
         && getAfter(reg).data.actor == request.auth.uid
-        && getAfter(reg).data.ruta == ruta
+        && ruta in getAfter(reg).data.rutas
         // El registro debe ser nuevo, no uno viejo reutilizado.
         && !exists(reg);
     }
 
     function ubicacionValida(u) {
-      return u is map && u.keys().hasOnly(['en', 'hacia', 'desde']) && u.keys().hasAll(['en', 'hacia', 'desde'])
+      return u is map && u.keys().hasOnly(['en', 'hacia', 'desde', 'visita']) && u.keys().hasAll(['en', 'hacia', 'desde'])
         && lugar(u.en)
         && (u.hacia == null || lugar(u.hacia))
-        && (u.desde == null || u.desde is timestamp);
+        && (u.desde == null || u.desde is timestamp)
+        && (!('visita' in u) || u.visita == null || texto(u.visita, 1, 40));
     }
 
     function usuarioValido(d) {
@@ -51,7 +61,7 @@ service cloud.firestore {
     function tiendaValida(d, id) {
       return d.keys().hasOnly(['codigo', 'nombre', 'ciudad', 'direccion', 'lat', 'lng', 'activa', 'auditoria'])
         && d.keys().hasAll(['codigo', 'nombre', 'ciudad', 'direccion', 'lat', 'lng', 'activa', 'auditoria'])
-        && d.codigo == id && id.matches('^T[0-9]{1,4}$')
+        && d.codigo == id && codigoTienda(id)
         && texto(d.nombre, 2, 60) && texto(d.ciudad, 2, 40) && texto(d.direccion, 3, 160)
         && d.lat is number && d.lat >= 13 && d.lat <= 17
         && d.lng is number && d.lng >= -90 && d.lng <= -83
@@ -66,17 +76,89 @@ service cloud.firestore {
         && d.lng is number && d.lng >= -90 && d.lng <= -83;
     }
 
+    // ---------- Tickets ----------
+    // Orden de los estados del técnico en un ticket.
+    function orden() { return {'Avisado': 0, 'Visto': 1, 'En camino': 2, 'Llegó': 3, 'Terminó': 4}; }
+    // Igual que puedePasar() en src/dominio/estados.ts.
+    function puedePasar(de, a) {
+      return de != 'Terminó' && de != a && a in orden()
+        && (a == 'Visto' || (a == 'Terminó' && de == 'Llegó') || (a != 'Terminó' && orden()[a] > orden()[de]));
+    }
+    function asignacionValida(x) {
+      return x is map && x.keys().hasOnly(['estado', 'hora', 'nota', 'foto']) && x.keys().hasAll(['estado', 'hora', 'nota', 'foto'])
+        && x.estado in orden() && x.hora is timestamp
+        && (x.nota == null || texto(x.nota, 0, 1000)) && x.foto is bool;
+    }
+
+    function ticketValido(d, id) {
+      return d.keys().hasOnly(['tipo', 'numero', 'tienda', 'problema', 'prioridad', 'estado', 'tecnicos', 'asignaciones',
+                               'pendientes', 'notas', 'creado', 'actualizado', 'cerrado', 'auditoria'])
+        && d.keys().hasAll(['tipo', 'numero', 'tienda', 'problema', 'prioridad', 'estado', 'tecnicos', 'asignaciones',
+                            'pendientes', 'notas', 'creado', 'actualizado', 'cerrado', 'auditoria'])
+        && ((d.tipo == 'ticket' && d.numero is string && d.numero.matches('^[A-Za-z0-9-]{1,30}$') && id == d.numero)
+            || (d.tipo == 'visita' && d.numero == null))
+        && codigoTienda(d.tienda) && existeTienda(d.tienda)
+        && texto(d.problema, 3, 300)
+        && d.prioridad in ['Alta', 'Media', 'Baja']
+        && d.estado in ['abierto', 'resuelto', 'cancelado']
+        && d.tecnicos is list && d.tecnicos.size() <= 10
+        // Los técnicos de la lista y los del mapa de asignaciones son los mismos.
+        && d.asignaciones is map && d.asignaciones.keys().hasOnly(d.tecnicos) && d.tecnicos.hasOnly(d.asignaciones.keys())
+        && d.pendientes is int && d.pendientes >= 0 && d.pendientes <= d.tecnicos.size()
+        && texto(d.notas, 0, 2000)
+        && d.creado is timestamp
+        && d.actualizado == request.time
+        && (d.cerrado == null || d.cerrado is timestamp);
+    }
+
+    // El técnico solo cambia SU parte del ticket, con un cambio de estado permitido.
+    function cambioDelTecnico(id) {
+      let uid = request.auth.uid;
+      let r = resource.data;
+      let d = request.resource.data;
+      let antes = r.asignaciones[uid];
+      let ahora = d.asignaciones[uid];
+      return uid in r.tecnicos && r.estado == 'abierto'
+        && cambian().hasOnly(['asignaciones', 'pendientes', 'estado', 'actualizado', 'cerrado', 'auditoria'])
+        && d.asignaciones.diff(r.asignaciones).affectedKeys().hasOnly([uid])
+        && asignacionValida(ahora) && puedePasar(antes.estado, ahora.estado) && horaToque(ahora.hora)
+        // La nota y la foto solo se ponen al terminar.
+        && (ahora.estado == 'Terminó' || (ahora.nota == antes.nota && ahora.foto == antes.foto))
+        // Lleva la cuenta de cuántos faltan; cuando nadie falta, el ticket queda resuelto.
+        && ((ahora.estado == 'Terminó' && d.pendientes == r.pendientes - 1) || (ahora.estado != 'Terminó' && d.pendientes == r.pendientes))
+        && ((d.pendientes == 0 && d.estado == 'resuelto' && d.cerrado == request.time)
+            || (d.pendientes > 0 && d.estado == 'abierto' && d.cerrado == null))
+        && d.actualizado == request.time
+        && conAuditoria('tickets/' + id);
+    }
+
+    function visitaValida(d) {
+      return d.keys().hasOnly(['tecnico', 'tienda', 'motivo', 'tickets', 'salida', 'llegada', 'fin', 'auditoria'])
+        && d.keys().hasAll(['tecnico', 'tienda', 'motivo', 'tickets', 'salida', 'llegada', 'fin', 'auditoria'])
+        && d.tecnico == request.auth.uid
+        && lugar(d.tienda) && texto(d.motivo, 1, 300)
+        && d.tickets is list && d.tickets.size() <= 20
+        && horaONulo(d.salida) && horaONulo(d.llegada) && horaONulo(d.fin);
+    }
+
     // ---------- Colecciones ----------
 
-    // Usuarios: el coordinador ve y administra a todos; el técnico solo se ve a sí mismo.
+    // Usuarios: el coordinador ve y administra a todos; el técnico solo se ve a sí mismo
+    // y solo puede cambiar su ubicación (la que él marca con los botones; nunca GPS).
     match /usuarios/{uid} {
       allow read: if coordinador() || (activo() && request.auth.uid == uid);
       allow create: if coordinador() && usuarioValido(request.resource.data) && conAuditoria('usuarios/' + uid);
-      allow update: if coordinador() && usuarioValido(request.resource.data) && conAuditoria('usuarios/' + uid)
-        // Nadie cambia el nombre de usuario (es su correo de ingreso).
-        && request.resource.data.usuario == resource.data.usuario
-        // El coordinador no puede desactivarse ni quitarse el rol a sí mismo.
-        && (uid != request.auth.uid || (request.resource.data.activo == true && request.resource.data.rol == 'coordinador'));
+      allow update: if (coordinador() && usuarioValido(request.resource.data) && conAuditoria('usuarios/' + uid)
+          // Nadie cambia el nombre de usuario (es su correo de ingreso).
+          && request.resource.data.usuario == resource.data.usuario
+          // El coordinador no puede desactivarse ni quitarse el rol a sí mismo.
+          && (uid != request.auth.uid || (request.resource.data.activo == true && request.resource.data.rol == 'coordinador')))
+        || (activo() && request.auth.uid == uid
+          && cambian().hasOnly(['ubicacion', 'auditoria'])
+          && ubicacionValida(request.resource.data.ubicacion)
+          && (request.resource.data.ubicacion.desde == resource.data.ubicacion.desde
+              || horaToque(request.resource.data.ubicacion.desde))
+          && conAuditoria('usuarios/' + uid));
       allow delete: if false; // se desactiva, no se borra
     }
 
@@ -92,15 +174,69 @@ service cloud.firestore {
       allow write: if coordinador() && baseValida(request.resource.data) && conAuditoria('config/base');
     }
 
+    // Tickets y visitas sin ticket: el coordinador ve y maneja todos;
+    // el técnico solo ve los suyos y solo cambia su propio estado.
+    match /tickets/{id} {
+      allow read: if coordinador() || (activo() && request.auth.uid in resource.data.tecnicos);
+      allow create: if coordinador() && ticketValido(request.resource.data, id) && conAuditoria('tickets/' + id);
+      allow update: if (coordinador() && ticketValido(request.resource.data, id) && conAuditoria('tickets/' + id)
+          && request.resource.data.tipo == resource.data.tipo && request.resource.data.creado == resource.data.creado)
+        || (activo() && cambioDelTecnico(id));
+      allow delete: if false;
+    }
+
+    // Registro de visitas: cada técnico escribe las suyas. Las horas, una vez puestas, no cambian.
+    match /visitas/{id} {
+      allow read: if coordinador() || (activo() && resource.data.tecnico == request.auth.uid);
+      allow create: if activo() && visitaValida(request.resource.data) && conAuditoria('visitas/' + id);
+      allow update: if activo() && resource.data.tecnico == request.auth.uid && visitaValida(request.resource.data)
+        && request.resource.data.tienda == resource.data.tienda
+        && request.resource.data.salida == resource.data.salida
+        && (resource.data.llegada == null || request.resource.data.llegada == resource.data.llegada)
+        && (resource.data.fin == null || request.resource.data.fin == resource.data.fin)
+        && conAuditoria('visitas/' + id);
+      allow delete: if false;
+    }
+
+    // Avisos dentro de la app (y, en la etapa 3, notificaciones al teléfono).
+    match /avisos/{id} {
+      allow read: if coordinador() || (activo() && resource.data.para == request.auth.uid);
+      allow create: if coordinador()
+        && request.resource.data.keys().hasOnly(['para', 'tipo', 'ticket', 'tienda', 'titulo', 'texto', 'prioridad', 'creado', 'visto'])
+        && request.resource.data.keys().hasAll(['para', 'tipo', 'ticket', 'tienda', 'titulo', 'texto', 'prioridad', 'creado', 'visto'])
+        && exists(/databases/$(db)/documents/usuarios/$(request.resource.data.para))
+        && request.resource.data.tipo in ['asignado', 'cambio', 'cancelado', 'prueba']
+        && texto(request.resource.data.titulo, 1, 120) && texto(request.resource.data.texto, 0, 400)
+        && request.resource.data.creado == request.time && request.resource.data.visto == false;
+      allow update: if activo() && resource.data.para == request.auth.uid
+        && cambian().hasOnly(['visto']) && request.resource.data.visto == true;
+      allow delete: if false;
+    }
+
+    // Foto opcional al terminar, guardada comprimida. Id: <ticket>_<técnico>.
+    match /fotos/{id} {
+      allow read: if coordinador() || (activo() && resource.data.tecnico == request.auth.uid);
+      allow create: if activo()
+        && request.resource.data.keys().hasOnly(['ticket', 'tecnico', 'datos', 'creado'])
+        && request.resource.data.tecnico == request.auth.uid
+        && id == request.resource.data.ticket + '_' + request.auth.uid
+        && request.auth.uid in get(/databases/$(db)/documents/tickets/$(request.resource.data.ticket)).data.tecnicos
+        && request.resource.data.datos is string && request.resource.data.datos.size() < 900000
+        && request.resource.data.datos.matches('^data:image/jpeg;base64,.*')
+        && request.resource.data.creado == request.time;
+      allow update, delete: if false;
+    }
+
     // Registro de quién cambió qué. Se escribe una sola vez y no se puede editar ni borrar.
     match /auditoria/{id} {
       allow read: if coordinador();
       allow create: if activo()
-        && request.resource.data.keys().hasOnly(['actor', 'actorNombre', 'accion', 'ruta', 'antes', 'despues', 'fecha'])
+        && request.resource.data.keys().hasOnly(['actor', 'actorNombre', 'accion', 'rutas', 'antes', 'despues', 'fecha', 'toque'])
         && request.resource.data.actor == request.auth.uid
         && request.resource.data.fecha == request.time
+        && (!('toque' in request.resource.data) || horaToque(request.resource.data.toque))
         && texto(request.resource.data.accion, 3, 60)
-        && texto(request.resource.data.ruta, 3, 200);
+        && request.resource.data.rutas is list && request.resource.data.rutas.size() >= 1 && request.resource.data.rutas.size() <= 20;
       allow update, delete: if false;
     }
 

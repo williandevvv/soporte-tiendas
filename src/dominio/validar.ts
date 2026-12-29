@@ -48,3 +48,17 @@ export function leerCoordenadas(s: string): { lat?: number; lng?: number } {
   const m = s.trim().match(/^(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)$/);
   return m ? { lat: Number(m[1]), lng: Number(m[2]) } : {};
 }
+
+export const NUMERO_ARANDA = /^[A-Za-z0-9-]{1,30}$/;
+
+export function validarTicket(t: { tipo: 'ticket' | 'visita'; numero?: unknown; tienda?: unknown; problema?: unknown; prioridad?: unknown; notas?: unknown },
+  tiendas: Set<string>): Errores {
+  const e: Errores = {};
+  if (t.tipo === 'ticket' && (typeof t.numero !== 'string' || !NUMERO_ARANDA.test(t.numero)))
+    e.numero = 'Escribí el número de Aranda (letras, números o guion).';
+  if (typeof t.tienda !== 'string' || !tiendas.has(t.tienda)) e.tienda = 'Elegí una tienda que exista.';
+  if (!texto(t.problema, 3, 300)) e.problema = t.tipo === 'visita' ? 'Escribí el motivo de la visita (3 a 300 letras).' : 'Describí el problema (3 a 300 letras).';
+  if (t.prioridad !== 'Alta' && t.prioridad !== 'Media' && t.prioridad !== 'Baja') e.prioridad = 'Elegí Alta, Media o Baja.';
+  if (t.notas !== undefined && (typeof t.notas !== 'string' || t.notas.length > 2000)) e.notas = 'Las notas pueden tener hasta 2000 letras.';
+  return e;
+}

@@ -12,10 +12,10 @@ Aplicación web para coordinar al equipo de soporte técnico de las tiendas del 
 | Etapa | Qué incluye | Estado |
 |---|---|---|
 | 1 | Base del proyecto, usuarios, tiendas y mapa | ✅ Lista |
-| 2 | Tickets, asignación, botones del técnico, cambios en vivo | Pendiente |
+| 2 | Tickets, asignación, botones del técnico, cambios en vivo | ✅ Lista |
 | 3 | App instalable (PWA) y notificaciones en Android y iPhone | Pendiente |
 | 4 | Modo sin conexión, historial y reportes | Pendiente |
-| 5 | Publicación en GitHub Pages, Firebase real y respaldos | Pendiente |
+| 5 | Publicación en GitHub Pages, Firebase real y respaldos | 🟡 Publicación lista; faltan respaldos |
 | 6 | Proyectos y conexión con Aranda | Pendiente |
 
 ---
@@ -27,9 +27,9 @@ En modo local todo corre en tu compu con los **emuladores de Firebase**: no se t
 ### Lo que necesitás instalado una sola vez
 
 1. **Node.js** 20 o más nuevo: <https://nodejs.org>
-2. **Java** 21 (lo usa el emulador de Firestore). En PowerShell:
+2. **Java** 25 o más nuevo (lo usa el emulador de Firestore). En PowerShell:
    ```powershell
-   winget install --id Microsoft.OpenJDK.21 -e
+   winget install --id Microsoft.OpenJDK.25 -e
    ```
    Cerrá y volvé a abrir la terminal después de instalarlo.
 
@@ -63,6 +63,27 @@ npm test               # pruebas de lógica (distancias, validaciones, mapa)
 npm run test:reglas    # pruebas de permisos contra el emulador (necesita Java)
 npm run test:todo      # las dos
 ```
+
+---
+
+## Cómo se usa (etapa 2)
+
+**Coordinador**
+- **Tickets → Nuevo ticket:** número de Aranda, tienda, problema y prioridad. El número de Aranda es único: no se puede repetir.
+- **Tickets → Importar CSV o Excel:** el archivo necesita una fila de encabezados con *Número, Tienda, Problema, Prioridad* (y *Notas* si querés). Antes de importar se muestra cada fila con su resultado; los números que ya existen se saltan.
+- **Mapa:** tocá una tienda. Ahí ves sus tickets, el estado de cada técnico con su hora (*Avisado, Visto, En camino, Llegó, Terminó*) y la lista de técnicos del más cercano al más lejano. Marcá uno o varios y tocá *Enviar aviso*.
+- **Visita sin ticket:** en el panel de la tienda, escribí el motivo, elegí técnicos y enviá.
+- **Cambiar técnicos / Cancelar:** a quien sale le llega un aviso.
+- **Mis visitas:** el coordinador también puede recibir tickets y marcar llegadas.
+
+**Técnico** (pensado para el teléfono)
+- Ve solo sus tickets y visitas, con botones grandes: *Voy en camino*, *Llegué*, *Terminé* (con nota y foto opcional) y *Cómo llegar*.
+- *¿Estás en una tienda?*: marca que está ahí aunque nadie lo haya mandado.
+- *Regresar a la base*.
+- Los avisos aparecen arriba en amarillo hasta que toque *Entendido*.
+- **Sin señal:** el botón funciona igual. Se guarda en el teléfono con la hora en que se tocó y se envía solo al volver la conexión. *(En la etapa 4 se hace que sobreviva aunque se cierre la app.)*
+
+Un ticket queda resuelto cuando todos sus técnicos marcan *Terminé*, o cuando el coordinador toca *Marcar resuelto*.
 
 ---
 

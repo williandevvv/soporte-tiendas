@@ -101,3 +101,45 @@ input[aria-invalid=true] { border-color: var(--rojo); }
 /* El contenedor del pin no tiene tamaño; el marco de foco va en el dibujo. */
 .icono-pin:focus { outline: none; }
 .icono-pin:focus-visible .pin i, .icono-pin:focus-visible .pin.gran i { outline: 3px solid #2f7de1; outline-offset: 2px; }
+
+/* Etapa 2: tickets y estados */
+.alta { color: light-dark(#b3141f, #ff8a8f); font-weight: 800; }
+.fila-estado { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+.estado { font-weight: 800; text-align: right; line-height: 1.2; }
+.estado small { font-weight: 600; color: var(--suave); }
+.e-avisado { color: light-dark(#8a5a00, #ffcf66); }
+.e-visto { color: light-dark(#0b57b0, #9cc7ff); }
+.e-en-camino { color: light-dark(#6b3fa0, #c9a8ff); }
+.e-llego, .e-termino { color: light-dark(#1c7440, #7ddc9e); }
+.estados-linea { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 4px; font-size: 14px; }
+.estados-linea .estado { text-align: left; }
+.elegir { display: grid; gap: 6px; }
+.elegir-fila { display: flex; gap: 10px; align-items: center; min-height: 48px; cursor: pointer; line-height: 1.25; }
+.elegir-fila input { width: 22px; height: 22px; min-height: 0; flex: none; accent-color: var(--verde); }
+.pin-chico.rojo { background: var(--rojo); }
+textarea { font: inherit; border: 1px solid var(--linea); border-radius: 8px; background: var(--fondo); color: var(--tinta); padding: 8px 12px; width: 100%; }
+input[type=search], .elegir > input { width: 100%; }
+.prioridades { border: 0; padding: 0; margin: 0; display: flex; gap: 18px; flex-wrap: wrap; font-weight: 700; }
+.prioridades legend { margin-bottom: 4px; }
+.prioridades label { display: flex !important; align-items: center; gap: 6px; }
+.prioridades input { min-height: 0; width: 20px; height: 20px; }
+.fila-mala td { color: light-dark(#b3141f, #ff8a8f); }
+.punto { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--rojo); margin-left: 6px; vertical-align: middle; }
+.aviso-barra { display: block; width: 100%; text-align: left; background: var(--amarillo); color: #14201a; border: 0; margin-bottom: 12px; font-weight: 500; }
+
+/* Técnico */
+.tecnico { display: grid; gap: 14px; }
+.donde { display: grid; gap: 6px; }
+button.grande, a.boton.grande { min-height: 56px; font-size: 18px; width: 100%; }
+a.boton { display: inline-grid; place-items: center; min-height: 44px; padding: 8px 14px; border: 1px solid var(--linea); border-radius: 8px; font-weight: 700; text-decoration: none; color: var(--tinta); }
+.tarjeta.ticket { gap: 8px; }
+.tarjeta.ticket .acciones > * { flex: 1 1 140px; }
+.prioridad-alta { border-left: 5px solid var(--rojo); }
+.ticket-titulo { font-size: 18px; display: block; }
+.avisos { display: grid; gap: 8px; }
+.aviso { background: var(--amarillo); color: #14201a; border-radius: 12px; padding: 12px 14px; display: grid; gap: 2px; }
+.aviso b { font-size: 17px; }
+.terminar { border-top: 1px solid var(--linea); padding-top: 10px; }
+.vista-foto { max-width: 100%; max-height: 220px; border-radius: 8px; object-fit: contain; justify-self: start; }
+.tecnico .tarjeta select { width: 100%; }
+.aviso button { justify-self: start; margin-top: 6px; background: #fff; color: #14201a; border-color: #14201a; }

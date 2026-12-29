@@ -28,7 +28,7 @@ const auth = getAuth();
 
 async function registro(ruta: string, accion: string, despues: unknown) {
   const ref = db.collection('auditoria').doc();
-  await ref.set({ actor: 'sistema', actorNombre: 'Carga inicial', accion, ruta, antes: null, despues, fecha: FieldValue.serverTimestamp() });
+  await ref.set({ actor: 'sistema', actorNombre: 'Carga inicial', accion, rutas: [ruta], antes: null, despues, fecha: FieldValue.serverTimestamp() });
   return ref.id;
 }
 
@@ -45,7 +45,7 @@ async function crearPersona(usuario: string, nombre: string, iniciales: string, 
   }
   const ref = db.collection('usuarios').doc(uid);
   if (!(await ref.get()).exists) {
-    const datos = { usuario, nombre, iniciales, rol, activo: true, ubicacion: { en: 'base', hacia: null, desde: null } };
+    const datos = { usuario, nombre, iniciales, rol, activo: true, ubicacion: { en: 'base', hacia: null, desde: null, visita: null } };
     await ref.set({ ...datos, auditoria: await registro(`usuarios/${uid}`, 'crear usuario', datos) });
   }
 }

@@ -6,7 +6,7 @@ import type { Usuario } from '../../src/dominio/tipos';
 const lugares: Lugares = { base: BASE_INICIAL, tiendas: new Map(TIENDAS_INICIALES.map((t) => [t.codigo, t])) };
 const T = (c: string) => lugares.tiendas.get(c)!;
 const persona = (uid: string, en: string, hacia: string | null = null, activo = true): Usuario => ({
-  uid, usuario: uid, nombre: uid, iniciales: 'XX', rol: 'tecnico', activo, ubicacion: { en, hacia, desde: null },
+  uid, usuario: uid, nombre: uid, iniciales: 'XX', rol: 'tecnico', activo, ubicacion: { en, hacia, desde: null, visita: null },
 });
 
 describe('distancias', () => {
