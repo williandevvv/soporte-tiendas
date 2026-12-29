@@ -10,8 +10,10 @@ import { AdminUsuarios } from './AdminUsuarios';
 import { AdminTiendas } from './AdminTiendas';
 import { Registro } from './Registro';
 import { Encabezado } from '../componentes/Encabezado';
+import { Instalar } from './Instalar';
+import { useAlertas } from '../datos/usarAlertas';
 
-type Seccion = 'mapa' | 'tickets' | 'mias' | 'usuarios' | 'tiendas' | 'registro';
+type Seccion = 'mapa' | 'tickets' | 'mias' | 'usuarios' | 'tiendas' | 'registro' | 'instalar';
 
 export function Coordinador({ yo }: { yo: Usuario }) {
   const [seccion, setSeccion] = useState<Seccion>('mapa');
@@ -19,6 +21,7 @@ export function Coordinador({ yo }: { yo: Usuario }) {
   const usuarios = useUsuarios();
   const tickets = useTicketsAbiertos();
   const misAvisos = useMisAvisos(yo.uid);
+  useAlertas(yo, misAvisos);
   const [sel, setSel] = useState<string | null>(null);
   const [orden, setOrden] = useState<{ zona?: Zona; tienda?: string; n: number }>({ zona: 'sps', n: 0 });
   const activas = useMemo(() => (tiendas ?? []).filter((t) => t.activa), [tiendas]);
@@ -32,7 +35,7 @@ export function Coordinador({ yo }: { yo: Usuario }) {
     ['mapa', 'Mapa'],
     ['tickets', `Tickets${tickets.length ? ` (${tickets.length})` : ''}`],
     ['mias', `Mis visitas${misPendientes ? ` (${misPendientes})` : ''}`],
-    ['usuarios', 'Personal'], ['tiendas', 'Tiendas'], ['registro', 'Registro de cambios'],
+    ['usuarios', 'Personal'], ['tiendas', 'Tiendas'], ['registro', 'Registro de cambios'], ['instalar', 'Instalar y alertas'],
   ];
   const irATienda = (c: string) => { setSel(c); setSeccion('mapa'); setOrden((o) => ({ tienda: c, n: o.n + 1 })); };
 
@@ -92,6 +95,7 @@ export function Coordinador({ yo }: { yo: Usuario }) {
       {seccion === 'usuarios' && <AdminUsuarios yo={yo} usuarios={usuarios} lugares={lugares} />}
       {seccion === 'tiendas' && <AdminTiendas tiendas={tiendas ?? []} base={baseGuardada} />}
       {seccion === 'registro' && <Registro />}
+      {seccion === 'instalar' && <Instalar yo={yo} />}
     </div>
   );
 }

@@ -47,8 +47,16 @@ service cloud.firestore {
         && (!('visita' in u) || u.visita == null || texto(u.visita, 1, 40));
     }
 
+    // Estado de las alertas en el teléfono de cada persona (para que el coordinador vea quién no las tiene).
+    function alertasValidas(a) {
+      return a is map && a.keys().hasOnly(['permiso', 'instalada', 'sistema', 'fecha']) && a.keys().hasAll(['permiso', 'instalada', 'sistema', 'fecha'])
+        && a.permiso in ['granted', 'denied', 'default', 'no-disponible']
+        && a.instalada is bool && texto(a.sistema, 1, 20) && a.fecha is timestamp;
+    }
+
     function usuarioValido(d) {
-      return d.keys().hasOnly(['usuario', 'nombre', 'iniciales', 'rol', 'activo', 'ubicacion', 'auditoria'])
+      return d.keys().hasOnly(['usuario', 'nombre', 'iniciales', 'rol', 'activo', 'ubicacion', 'auditoria', 'alertas'])
+        && (!('alertas' in d) || alertasValidas(d.alertas))
         && d.keys().hasAll(['usuario', 'nombre', 'iniciales', 'rol', 'activo', 'ubicacion', 'auditoria'])
         && d.usuario is string && d.usuario.matches('^[a-z0-9._-]{3,30}$')
         && texto(d.nombre, 2, 60)
@@ -154,8 +162,9 @@ service cloud.firestore {
           // El coordinador no puede desactivarse ni quitarse el rol a sí mismo.
           && (uid != request.auth.uid || (request.resource.data.activo == true && request.resource.data.rol == 'coordinador')))
         || (activo() && request.auth.uid == uid
-          && cambian().hasOnly(['ubicacion', 'auditoria'])
+          && cambian().hasOnly(['ubicacion', 'auditoria', 'alertas'])
           && ubicacionValida(request.resource.data.ubicacion)
+          && (!('alertas' in request.resource.data) || alertasValidas(request.resource.data.alertas))
           && (request.resource.data.ubicacion.desde == resource.data.ubicacion.desde
               || horaToque(request.resource.data.ubicacion.desde))
           && conAuditoria('usuarios/' + uid));

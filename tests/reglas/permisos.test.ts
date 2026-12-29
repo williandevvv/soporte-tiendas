@@ -275,3 +275,18 @@ describe('visitas y fotos', () => {
     await assertFails(getDoc(doc(como('beto'), 'fotos/10482_ana')));
   });
 });
+
+describe('estado de las alertas', () => {
+  const alertas = { permiso: 'granted', instalada: true, sistema: 'Android', fecha: Timestamp.now() };
+  it('cada quien guarda el estado de sus alertas, pero no el de otro', async () => {
+    await assertSucceeds(actualizarCon(como('ana'), 'ana', 'usuarios/ana', { alertas }));
+    await assertFails(actualizarCon(como('ana'), 'ana', 'usuarios/beto', { alertas }));
+  });
+  it('rechaza valores raros en el estado de alertas', async () => {
+    await assertFails(actualizarCon(como('ana'), 'ana', 'usuarios/ana', { alertas: { ...alertas, permiso: 'siempre' } }));
+    await assertFails(actualizarCon(como('ana'), 'ana', 'usuarios/ana', { alertas: { ...alertas, extra: 1 } }));
+  });
+  it('el coordinador puede mandar un aviso de prueba', async () => {
+    await assertSucceeds(setDoc(doc(como('coord'), 'avisos/p1'), { para: 'ana', tipo: 'prueba', ticket: null, tienda: null, titulo: 'Aviso de prueba', texto: 'Hola', prioridad: null, creado: serverTimestamp(), visto: false }));
+  });
+});

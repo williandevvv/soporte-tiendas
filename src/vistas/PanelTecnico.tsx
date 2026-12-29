@@ -9,6 +9,7 @@ import { hora } from '../dominio/hora';
 import { ejecutarPlan, marcarAvisoVisto, nuevoIdVisita } from '../datos/repositorio';
 import { mensajeError } from '../componentes/Campo';
 import { claseEstado } from './PanelTienda';
+import { alAbrirDesdeAlerta } from '../datos/alertas';
 
 /** Achica la foto para que quepa en la base de datos (menos de 900 KB). */
 async function comprimir(archivo: File): Promise<string> {
@@ -35,6 +36,12 @@ export function PanelTecnico({ yo }: { yo: Usuario }) {
   const [nota, setNota] = useState('');
   const [foto, setFoto] = useState<string | null>(null);
   const marcandoVisto = useRef(false);
+  const [resaltado, setResaltado] = useState<string | null>(null);
+  useEffect(() => alAbrirDesdeAlerta(setResaltado), []);
+  useEffect(() => {
+    if (!resaltado || !tickets) return;
+    document.getElementById(`ticket-${resaltado}`)?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }, [resaltado, tickets]);
 
   const mios = tickets ? pendientesDe(tickets, yo.uid) : [];
   const u = yo.ubicacion;
@@ -107,7 +114,7 @@ export function PanelTecnico({ yo }: { yo: Usuario }) {
       <h2>Tus tickets y visitas</h2>
       {tickets === null && <p role="status">Cargando…</p>}
       {tickets && !mios.length && <p className="suave">No tenés visitas pendientes. Cuando el coordinador te mande a una tienda, te va a aparecer aquí.</p>}
-      {mios.map((t) => <TarjetaTicket key={t.id} t={t} yo={yo} lugar={lugar}
+      {mios.map((t) => <TarjetaTicket key={t.id} t={t} yo={yo} lugar={lugar} resaltado={resaltado === t.id}
         enlace={lugares.tiendas.get(t.tienda) ? enlaceGoogleMaps(lugares.tiendas.get(t.tienda)!) : null} ocupado={ocupado} terminando={terminando === t.id}
         onVoy={() => hacer({ tipo: 'voy', tienda: t.tienda }, (h) => `Saliste para ${lugar(t.tienda)} a las ${hora(h)}.`)}
         onAqui={() => hacer({ tipo: 'estoy', tienda: t.tienda }, (h) => `Listo, empezaste en ${lugar(t.tienda)} a las ${hora(h)}.`)}
@@ -160,14 +167,14 @@ export function PanelTecnico({ yo }: { yo: Usuario }) {
   );
 }
 
-function TarjetaTicket({ t, yo, lugar, enlace, ocupado, terminando, onVoy, onAqui, onTerminar, formulario }: {
-  t: Ticket; yo: Usuario; lugar: (c: string) => string; enlace: string | null; ocupado: boolean; terminando: boolean;
+function TarjetaTicket({ t, yo, lugar, resaltado, enlace, ocupado, terminando, onVoy, onAqui, onTerminar, formulario }: {
+  t: Ticket; yo: Usuario; lugar: (c: string) => string; resaltado: boolean; enlace: string | null; ocupado: boolean; terminando: boolean;
   onVoy: () => void; onAqui: () => void; onTerminar: () => void; formulario: ReactNode;
 }) {
   const a = t.asignaciones[yo.uid], u = yo.ubicacion;
   const aqui = !u.hacia && u.en === t.tienda, yendo = u.hacia === t.tienda;
   return (
-    <div className={`tarjeta ticket${t.prioridad === 'Alta' ? ' prioridad-alta' : ''}`} id={`ticket-${t.id}`}>
+    <div className={`tarjeta ticket${t.prioridad === 'Alta' ? ' prioridad-alta' : ''}${resaltado ? ' resaltada' : ''}`} id={`ticket-${t.id}`}>
       <div>
         <b className="ticket-titulo">{t.problema}</b>
         <small className="suave">

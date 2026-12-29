@@ -13,7 +13,7 @@ Aplicación web para coordinar al equipo de soporte técnico de las tiendas del 
 |---|---|---|
 | 1 | Base del proyecto, usuarios, tiendas y mapa | ✅ Lista |
 | 2 | Tickets, asignación, botones del técnico, cambios en vivo | ✅ Lista |
-| 3 | App instalable (PWA) y notificaciones en Android y iPhone | Pendiente |
+| 3 | App instalable (PWA) y alertas en Android y iPhone | ✅ Lista (sin push: ver abajo) |
 | 4 | Modo sin conexión, historial y reportes | Pendiente |
 | 5 | Publicación en GitHub Pages, Firebase real y respaldos | 🟡 Publicación lista; faltan respaldos |
 | 6 | Proyectos y conexión con Aranda | Pendiente |
@@ -84,6 +84,16 @@ npm run test:todo      # las dos
 - **Sin señal:** el botón funciona igual. Se guarda en el teléfono con la hora en que se tocó y se envía solo al volver la conexión. *(En la etapa 4 se hace que sobreviva aunque se cierre la app.)*
 
 Un ticket queda resuelto cuando todos sus técnicos marcan *Terminé*, o cuando el coordinador toca *Marcar resuelto*.
+
+---
+
+## App instalable y alertas (etapa 3)
+
+- Cada persona entra a **Instalar y alertas** y sigue la guía de su teléfono (Android con Chrome; iPhone con Safari, iOS 16.4 o más nuevo, abriéndola desde el ícono).
+- El permiso de alertas se pide **solo al tocar "Activar alertas"**.
+- En **Personal**, el coordinador ve quién tiene las alertas activas y puede mandar un **Aviso de prueba** a cada persona.
+- Cuando sale una versión nueva aparece una barra azul con el botón **Actualizar**.
+- **Límite elegido (sin plan Blaze):** no hay notificaciones push. La alerta sale mientras la app está abierta o en segundo plano reciente; si el teléfono la cerró del todo, el aviso aparece apenas se abre. Si más adelante se activa Blaze, se agrega el push sin cambiar lo demás.
 
 ---
 

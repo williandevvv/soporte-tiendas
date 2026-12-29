@@ -2,7 +2,8 @@ import { useState, type FormEvent } from 'react';
 import type { Rol, Usuario } from '../dominio/tipos';
 import { validarUsuario, inicialesDe, nombreRol, type Errores } from '../dominio/validar';
 import { describirUbicacion, type Lugares } from '../dominio/distancia';
-import { crearUsuario, actualizarUsuario } from '../datos/repositorio';
+import { crearUsuario, actualizarUsuario, enviarAvisoPrueba } from '../datos/repositorio';
+import { fechaHora } from '../dominio/hora';
 import { Campo, mensajeError } from '../componentes/Campo';
 
 type Form = { usuario: string; nombre: string; iniciales: string; rol: Rol; clave: string };
@@ -43,6 +44,14 @@ export function AdminUsuarios({ yo, usuarios, lugares }: { yo: Usuario; usuarios
     setOcupado(false);
   }
 
+  async function probar(u: Usuario) {
+    setMsg('');
+    try { await enviarAvisoPrueba(u.uid); setMsg(`Aviso de prueba enviado a ${u.nombre}. Le aparece en la app, y como alerta si las tiene activas.`); }
+    catch (x) { setMsg(mensajeError(x)); }
+  }
+
+  const sinAlertas = usuarios.filter((u) => u.activo && u.alertas?.permiso !== 'granted');
+
   async function alternar(u: Usuario) {
     setMsg('');
     try {
@@ -58,6 +67,12 @@ export function AdminUsuarios({ yo, usuarios, lugares }: { yo: Usuario; usuarios
         <button className="principal" onClick={() => abrir('nuevo')}>Agregar persona</button>
       </div>
       {msg && <p className="exito" role="status">{msg}</p>}
+      {sinAlertas.length > 0 && (
+        <p className="aviso-sin-alertas">
+          <b>Sin alertas activas:</b> {sinAlertas.map((u) => u.nombre).join(', ')}. A esas personas el aviso solo les aparece al abrir la app.
+          Pediles que sigan la guía de <b>Instalar y alertas</b>.
+        </p>
+      )}
 
       {editando && (
         <form className="formulario tarjeta" onSubmit={guardar} noValidate>
@@ -95,9 +110,11 @@ export function AdminUsuarios({ yo, usuarios, lugares }: { yo: Usuario; usuarios
             <div>
               <b>{u.nombre}</b> <span className="suave">· {u.usuario} · {nombreRol(u.rol)}{u.activo ? '' : ' · Desactivado'}</span>
               <br /><small className="suave">{describirUbicacion(u, lugares)}</small>
+              <br /><small className="alertas-estado">{textoAlertas(u)}</small>
             </div>
             <div className="acciones">
               <button onClick={() => abrir(u)}>Editar</button>
+              {u.activo && <button onClick={() => probar(u)}>Aviso de prueba</button>}
               {u.uid !== yo.uid && <button onClick={() => alternar(u)}>{u.activo ? 'Desactivar' : 'Activar'}</button>}
             </div>
           </li>
@@ -106,4 +123,15 @@ export function AdminUsuarios({ yo, usuarios, lugares }: { yo: Usuario; usuarios
       <p className="suave">Cambiar la contraseña de otra persona se agrega más adelante. Por ahora, cada quien entra con la contraseña inicial que le diste.</p>
     </main>
   );
+}
+
+function textoAlertas(u: Usuario): string {
+  const a = u.alertas;
+  if (!a) return '○ Todavía no ha abierto la app en su teléfono.';
+  const donde = `${a.sistema}${a.instalada ? ', app instalada' : ', desde el navegador'}`;
+  const cuando = ` (revisado ${fechaHora(a.fecha)})`;
+  if (a.permiso === 'granted') return `✅ Alertas activas · ${donde}${cuando}`;
+  if (a.permiso === 'denied') return `❌ Bloqueó las alertas · ${donde}${cuando}`;
+  if (a.permiso === 'no-disponible') return `○ Sin alertas: ${a.sistema === 'iPhone' && !a.instalada ? 'falta instalarla desde Safari' : 'su navegador no las tiene'} · ${donde}${cuando}`;
+  return `○ No ha activado las alertas · ${donde}${cuando}`;
 }

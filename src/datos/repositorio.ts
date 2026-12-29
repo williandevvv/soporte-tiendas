@@ -22,6 +22,7 @@ const ubicacionGuardable = (u: Ubicacion) => ({ en: u.en, hacia: u.hacia, desde:
 
 const aUsuario = (uid: string, d: DocumentData): Usuario => ({
   uid, usuario: d.usuario, nombre: d.nombre, iniciales: d.iniciales, rol: d.rol, activo: d.activo, ubicacion: aUbicacion(d.ubicacion),
+  alertas: d.alertas ? { permiso: d.alertas.permiso, instalada: !!d.alertas.instalada, sistema: d.alertas.sistema, fecha: fecha(d.alertas.fecha) ?? new Date(0) } : null,
 });
 
 function aTicket(id: string, d: DocumentData): Ticket {
@@ -176,7 +177,10 @@ function limpiar(v: unknown): unknown {
   return Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, limpiar(x)]));
 }
 
-const sinUid = ({ uid: _uid, ...u }: Usuario) => ({ ...u, ubicacion: ubicacionGuardable(u.ubicacion) });
+const sinUid = ({ uid: _uid, alertas, ...u }: Usuario) => ({
+  ...u, ubicacion: ubicacionGuardable(u.ubicacion),
+  ...(alertas ? { alertas: { ...alertas, fecha: Timestamp.fromDate(alertas.fecha) } } : {}),
+});
 
 export async function guardarTienda(t: Tienda, antes: Tienda | null) {
   const o = operacion(antes ? (antes.activa !== t.activa ? (t.activa ? 'activar tienda' : 'desactivar tienda') : 'editar tienda') : 'crear tienda');
@@ -364,6 +368,24 @@ export async function ejecutarPlan(plan: Plan, yo: Usuario, tickets: Ticket[], a
 /** Sin señal, la lectura puede fallar: en ese caso se usa lo que haya en el teléfono. */
 async function leerVisitaSegura(id: string) {
   try { return await leerVisita(id); } catch { return null; }
+}
+
+/** Guarda si esta persona tiene las alertas activas en su teléfono. */
+export async function guardarEstadoAlertas(uid: string, a: { permiso: string; instalada: boolean; sistema: string }) {
+  const o = operacion('estado de alertas');
+  o.actualizar('usuarios', uid, { alertas: { ...a, fecha: Timestamp.now() } });
+  await o.guardar();
+}
+
+/** Aviso de prueba: aparece en la app de esa persona y, si tiene alertas activas, como alerta del sistema. */
+export async function enviarAvisoPrueba(para: string) {
+  const b = writeBatch(db);
+  b.set(doc(collection(db, 'avisos')), {
+    para, tipo: 'prueba', ticket: null, tienda: null, titulo: 'Aviso de prueba',
+    texto: `Si ves esto, los avisos te están llegando. Lo mandó ${nombreActor || 'el coordinador'}.`,
+    prioridad: null, creado: serverTimestamp(), visto: false,
+  });
+  await b.commit();
 }
 
 export async function marcarAvisoVisto(id: string) {

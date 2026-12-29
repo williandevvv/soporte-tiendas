@@ -21,8 +21,16 @@ export interface Ubicacion {
   visita: string | null;
 }
 
+export interface EstadoAlertas {
+  permiso: 'granted' | 'denied' | 'default' | 'no-disponible';
+  instalada: boolean;
+  sistema: string;   // "Android", "iPhone", "Windows"…
+  fecha: Date;
+}
+
 export interface Usuario {
   uid: string;
+  alertas?: EstadoAlertas | null;
   usuario: string;
   nombre: string;
   iniciales: string;
